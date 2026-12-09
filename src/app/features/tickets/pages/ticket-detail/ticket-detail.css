@@ -1,5 +1,6 @@
 :host { display: grid; gap: 16px; }
 .nav { display: flex; gap: 16px; align-items: center; }
+.nav a[aria-disabled='true'] { color: var(--muted); cursor: not-allowed; }
 .spacer { flex: 1; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 h1 { margin: 4px 0 8px; font-size: 24px; }

@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { finalize } from 'rxjs';
+import { EMPTY, catchError, finalize, startWith, switchMap, tap } from 'rxjs';
 import { TicketsApi } from '../../data/tickets-api';
+import { NO_NEIGHBORS } from '../../domain/ticket-id';
 import { STATUS_LABELS, Ticket, TicketStatus } from '../../models/ticket';
 import { slaState } from '../../domain/sla';
 
@@ -16,15 +18,14 @@ import { slaState } from '../../domain/sla';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TicketDetail {
-  private readonly http = inject(HttpClient);
   private readonly api = inject(TicketsApi);
-  private readonly route = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly statuses = Object.keys(STATUS_LABELS) as TicketStatus[];
 
-  private readonly ticketId = this.route.snapshot.paramMap.get('id')!;
+  // Enlazado desde el parámetro `:id` de la ruta (withComponentInputBinding).
+  readonly id = input.required<string>();
 
   protected readonly ticket = signal<Ticket | undefined>(undefined);
   protected readonly notFound = signal(false);
@@ -36,18 +37,45 @@ export class TicketDetail {
     return t ? slaState(t) : null;
   });
 
-  protected readonly prevId = this.siblingId(-1);
-  protected readonly nextId = this.siblingId(+1);
+  protected readonly neighbors = toSignal(
+    toObservable(this.id).pipe(
+      // Mientras se resuelven, ambos enlaces quedan deshabilitados.
+      switchMap((id) => this.api.neighbors(id).pipe(startWith(NO_NEIGHBORS))),
+    ),
+    { initialValue: NO_NEIGHBORS },
+  );
 
   constructor() {
-    this.load();
+    toObservable(this.id)
+      .pipe(
+        tap(() => {
+          this.ticket.set(undefined);
+          this.notFound.set(false);
+          this.statusError.set('');
+        }),
+        switchMap((id) =>
+          this.api.getById(id).pipe(
+            catchError(() => {
+              this.notFound.set(true);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((ticket) => this.ticket.set(ticket));
+
     // Refresco automático para ver comentarios nuevos
-    setInterval(() => this.load(), 5000);
+    setInterval(() => this.refresh(), 5000);
   }
 
-  private load(): void {
-    this.http.get<any>(`/api/tickets/${this.ticketId}`).subscribe({
-      next: (dto) => this.ticket.set(this.api.toTicket(dto)),
+  private refresh(): void {
+    const id = this.id();
+    this.api.getById(id).subscribe({
+      // Descarta respuestas de un ticket al que ya no estamos mirando.
+      next: (ticket) => {
+        if (this.id() === id) this.ticket.set(ticket);
+      },
       error: () => this.notFound.set(true),
     });
   }
@@ -60,7 +88,10 @@ export class TicketDetail {
       .updateStatus(ticket.id, status)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: (dto) => this.ticket.set(this.api.toTicket(dto)),
+        next: (dto) => {
+          const updated = this.api.toTicket(dto);
+          if (updated.id === this.id()) this.ticket.set(updated);
+        },
         error: (err: HttpErrorResponse) =>
           this.statusError.set(
             err.status === 409
@@ -73,10 +104,5 @@ export class TicketDetail {
   // Necesario para que se muestren el formato y las imágenes de los comentarios
   protected html(value: string): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(value);
-  }
-
-  private siblingId(offset: number): string {
-    const n = Number(this.ticketId.replace('T-', '')) + offset;
-    return `T-${n}`;
   }
 }

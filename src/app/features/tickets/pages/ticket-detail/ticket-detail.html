@@ -1,8 +1,16 @@
 <nav class="nav">
   <a routerLink="/tickets">← Volver al listado</a>
   <span class="spacer"></span>
-  <a [routerLink]="['/tickets', prevId]">‹ Anterior</a>
-  <a [routerLink]="['/tickets', nextId]">Siguiente ›</a>
+  @if (neighbors().prev; as prev) {
+    <a [routerLink]="['/tickets', prev]">‹ Anterior</a>
+  } @else {
+    <a role="link" aria-disabled="true">‹ Anterior</a>
+  }
+  @if (neighbors().next; as next) {
+    <a [routerLink]="['/tickets', next]">Siguiente ›</a>
+  } @else {
+    <a role="link" aria-disabled="true">Siguiente ›</a>
+  }
 </nav>
 
 @if (notFound()) {

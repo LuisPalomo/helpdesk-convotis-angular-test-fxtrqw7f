@@ -1,7 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { NO_NEIGHBORS, TicketNeighbors, nearestIds, ticketIdOf, ticketNumber } from '../domain/ticket-id';
 import { Ticket, TicketStatus } from '../models/ticket';
+
+const MISSING = Symbol('missing');
 
 @Injectable({ providedIn: 'root' })
 export class TicketsApi {
@@ -11,6 +14,41 @@ export class TicketsApi {
     return this.http
       .get<any[]>('/api/tickets', { params: { q } })
       .pipe(map((list) => list.map((dto) => this.toTicket(dto))));
+  }
+
+  getById(id: string): Observable<Ticket> {
+    return this.http.get<any>(`/api/tickets/${id}`).pipe(map((dto) => this.toTicket(dto)));
+  }
+
+  /**
+   * Prueba id-1 e id+1; si alguno da 404 consulta el listado para distinguir
+   * entre extremo real y hueco en los IDs. Otros errores ocultan el vecino.
+   */
+  neighbors(id: string): Observable<TicketNeighbors> {
+    const n = ticketNumber(id);
+    if (n === null) return of(NO_NEIGHBORS);
+
+    return forkJoin([this.probe(ticketIdOf(n - 1)), this.probe(ticketIdOf(n + 1))]).pipe(
+      switchMap(([prev, next]) => {
+        if (prev !== MISSING && next !== MISSING) return of({ prev, next });
+
+        const resolve = (near: TicketNeighbors): TicketNeighbors => ({
+          prev: prev === MISSING ? near.prev : prev,
+          next: next === MISSING ? near.next : next,
+        });
+        return this.search('').pipe(
+          map((tickets) => resolve(nearestIds(id, tickets.map((t) => t.id)))),
+          catchError(() => of(resolve(NO_NEIGHBORS))),
+        );
+      }),
+    );
+  }
+
+  private probe(id: string): Observable<string | null | typeof MISSING> {
+    return this.getById(id).pipe(
+      map(() => id),
+      catchError((err: HttpErrorResponse) => of(err.status === 404 ? MISSING : null)),
+    );
   }
 
   updateStatus(id: string, status: TicketStatus): Observable<any> {
