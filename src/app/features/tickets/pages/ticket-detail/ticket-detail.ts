@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { EMPTY, catchError, finalize, startWith, switchMap, tap } from 'rxjs';
+import { EMPTY, catchError, finalize, interval, startWith, switchMap, tap } from 'rxjs';
 import { TicketsApi } from '../../data/tickets-api';
 import { NO_NEIGHBORS } from '../../domain/ticket-id';
 import { STATUS_LABELS, Ticket, TicketStatus } from '../../models/ticket';
@@ -65,19 +65,22 @@ export class TicketDetail {
       )
       .subscribe((ticket) => this.ticket.set(ticket));
 
-    // Refresco automático para ver comentarios nuevos
-    setInterval(() => this.refresh(), 5000);
-  }
-
-  private refresh(): void {
-    const id = this.id();
-    this.api.getById(id).subscribe({
-      // Descarta respuestas de un ticket al que ya no estamos mirando.
-      next: (ticket) => {
-        if (this.id() === id) this.ticket.set(ticket);
-      },
-      error: () => this.notFound.set(true),
-    });
+    // Refresco automático para ver comentarios nuevos; un fallo puntual se ignora.
+    interval(5000)
+      .pipe(
+        switchMap(() => {
+          const id = this.id();
+          return this.api.getById(id).pipe(
+            // Descarta respuestas de un ticket al que ya no estamos mirando.
+            tap((ticket) => {
+              if (this.id() === id) this.ticket.set(ticket);
+            }),
+            catchError(() => EMPTY),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
   }
 
   protected changeStatus(status: TicketStatus): void {
