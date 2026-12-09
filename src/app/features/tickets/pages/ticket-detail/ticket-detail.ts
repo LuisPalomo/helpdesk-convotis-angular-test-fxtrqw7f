@@ -3,7 +3,6 @@ import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-i
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { EMPTY, catchError, finalize, interval, startWith, switchMap, tap } from 'rxjs';
 import { TicketsApi } from '../../data/tickets-api';
 import { CommentForm } from '../../components/comment-form/comment-form';
@@ -21,7 +20,6 @@ import { slaState } from '../../domain/sla';
 })
 export class TicketDetail {
   private readonly api = inject(TicketsApi);
-  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly statuses = Object.keys(STATUS_LABELS) as TicketStatus[];
@@ -126,10 +124,5 @@ export class TicketDetail {
     this.ticket.update((t) =>
       !t || t.comments.some((c) => c.id === comment.id) ? t : { ...t, comments: [...t.comments, comment] },
     );
-  }
-
-  // Necesario para que se muestren el formato y las imágenes de los comentarios
-  protected html(value: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(value);
   }
 }
