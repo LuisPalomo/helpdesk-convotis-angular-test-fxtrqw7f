@@ -27,7 +27,7 @@ export class TicketList {
   protected readonly loading = signal(false);
 
   protected readonly search = signal('');
-  protected errorMessage = '';
+  protected readonly errorMessage = signal('');
 
   constructor() {
     // Mantiene la lista filtrada sincronizada con los tickets y el filtro
@@ -42,13 +42,14 @@ export class TicketList {
         distinctUntilChanged(),
         tap(() => {
           this.loading.set(true);
-          this.errorMessage = '';
+          this.errorMessage.set('');
         }),
         // switchMap cancela la petición anterior; catchError dentro mantiene vivo el flujo.
         switchMap((term) =>
           this.api.search(term).pipe(
             catchError(() => {
-              this.errorMessage = 'No se han podido cargar los tickets.';
+              this.errorMessage.set('No se han podido cargar los tickets.');
+              this.loading.set(false);
               return EMPTY;
             }),
           ),

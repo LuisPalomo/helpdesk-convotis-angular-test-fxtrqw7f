@@ -20,8 +20,8 @@
   <p class="muted">Cargando tickets…</p>
 }
 
-@if (errorMessage) {
-  <p class="error">{{ errorMessage }}</p>
+@if (errorMessage()) {
+  <p class="error" role="alert">{{ errorMessage() }}</p>
 }
 
 <div class="list">
