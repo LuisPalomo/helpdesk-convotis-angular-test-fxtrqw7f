@@ -40,9 +40,13 @@
   <p class="error" role="alert">{{ errorMessage() }}</p>
 }
 
+@if (!businessTime()) {
+  <p class="muted">Fuera del horario laborable (L-V, 09:00-18:00): el reloj del SLA está en pausa.</p>
+}
+
 <div class="list">
   @for (ticket of tickets(); track ticket.id) {
-    <app-ticket-row [ticket]="ticket" (click)="open(ticket)" />
+    <app-ticket-row [ticket]="ticket" [now]="now()" (click)="open(ticket)" />
   } @empty {
     <p class="muted">No hay tickets que mostrar.</p>
   }

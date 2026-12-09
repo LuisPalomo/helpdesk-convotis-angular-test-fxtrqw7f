@@ -56,3 +56,29 @@ export function slaState(
   if (elapsedHours >= limit * 0.75) return 'at_risk';
   return 'ok';
 }
+
+/** Horas de SLA que quedan (negativas si ya venció); `null` si el ticket está cerrado. */
+export function slaRemainingHours(
+  ticket: Pick<Ticket, 'priority' | 'createdAt' | 'status'>,
+  now: Date = new Date(),
+): number | null {
+  if (ticket.status === 'closed') return null;
+  return SLA_HOURS[ticket.priority] - businessHoursBetween(ticket.createdAt, now);
+}
+
+/** Texto legible del SLA restante, redondeado al minuto. */
+export function formatSlaRemaining(hours: number): string {
+  const rounded = Math.round(Math.abs(hours) * 60);
+  const totalMinutes = hours < 0 ? Math.max(1, rounded) : rounded;
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  const duration = [h > 0 ? `${h} h` : '', m > 0 || h === 0 ? `${m} min` : ''].filter(Boolean).join(' ');
+
+  return hours < 0 ? `Vencido hace ${duration}` : `Quedan ${duration}`;
+}
+
+/** Indica si `now` cae en horario laborable (el reloj del SLA corre). */
+export function isBusinessTime(now: Date): boolean {
+  const weekday = now.getDay();
+  return weekday !== 0 && weekday !== 6 && now.getHours() >= WORK_START_HOUR && now.getHours() < WORK_END_HOUR;
+}

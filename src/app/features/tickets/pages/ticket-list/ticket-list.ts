@@ -22,6 +22,8 @@ import {
   TicketStatus,
 } from '../../models/ticket';
 import { TicketRow } from '../../components/ticket-row/ticket-row';
+import { injectNow } from '../../../../core/now';
+import { isBusinessTime } from '../../domain/sla';
 
 const STATUSES = Object.keys(STATUS_LABELS) as TicketStatus[];
 const PRIORITIES = Object.keys(PRIORITY_LABELS) as TicketPriority[];
@@ -66,6 +68,8 @@ export class TicketList {
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly searchText = signal('');
+  protected readonly now = injectNow();
+  protected readonly businessTime = computed(() => isBusinessTime(this.now()));
 
   constructor() {
     // Refleja en el input la `q` de la URL (carga inicial y atrás/adelante).

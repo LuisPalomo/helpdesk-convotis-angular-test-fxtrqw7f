@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { STATUS_LABELS, Ticket } from '../../models/ticket';
-import { slaState } from '../../domain/sla';
+import { formatSlaRemaining, slaRemainingHours, slaState } from '../../domain/sla';
 
 @Component({
   selector: 'app-ticket-row',
@@ -19,7 +19,7 @@ import { slaState } from '../../domain/sla';
         </div>
       </div>
       @if (sla(); as state) {
-        <span class="sla" [class]="'sla ' + state">{{ state }}</span>
+        <span class="sla" [class]="'sla ' + state">{{ state }} · {{ slaRemaining() }}</span>
       }
     </div>
   `,
@@ -39,6 +39,13 @@ import { slaState } from '../../domain/sla';
 })
 export class TicketRow {
   readonly ticket = input.required<Ticket>();
+  readonly now = input.required<Date>();
+
+  protected readonly sla = computed(() => slaState(this.ticket(), this.now()));
+  protected readonly slaRemaining = computed(() => {
+    const hours = slaRemainingHours(this.ticket(), this.now());
+    return hours === null ? '' : formatSlaRemaining(hours);
+  });
 
   statusLabel() {
     return STATUS_LABELS[this.ticket().status];
@@ -51,9 +58,5 @@ export class TicketRow {
       case 'medium': return '#c9b204';
       default: return '#8a93a8';
     }
-  }
-
-  sla() {
-    return slaState(this.ticket());
   }
 }

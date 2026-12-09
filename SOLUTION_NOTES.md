@@ -24,6 +24,7 @@ Arreglados:
 - **Filtro de estado en cliente con un `effect` que escribía signals.** Se sustituye por filtros enviados al servidor, que ya los soporta (`145848f`).
 - **El detalle usaba `HttpClient` directamente**, saltándose `TicketsApi`; ahora usa `getById` (`6bfc8d5`).
 - **Controles de filtro sin `<label>`** (`145848f`).
+- **SLA que no se actualizaba con el tiempo.** Ahora el listado y el detalle muestran el SLA restante (`Quedan 2 h 15 min` / `Vencido hace 1 h 10 min`) y lo refrescan cada 60 s con un reloj compartido (`injectNow`); el listado lo pasa a cada fila como `input()`. Fuera de horario laborable se avisa de que el reloj está en pausa.
 - **Un comentario enviado podía duplicarse** si el refresco periódico ya lo había traído antes de que respondiera el POST; `onCommentAdded` comprueba el id (`0419c7d`).
 
 Detectados y no arreglados (ver sección 6):
@@ -31,7 +32,6 @@ Detectados y no arreglados (ver sección 6):
 - Contrato del servidor sin tipar: los mappers de `TicketsApi` usan `any`.
 - La fila del listado es un `div` con `(click)`: no es accesible por teclado ni anuncia que es un enlace.
 - El SLA y la prioridad se distinguen solo por color y se muestran los valores crudos (`at_risk`, `critical`).
-- El SLA se calcula al pintar y no se actualiza con el paso del tiempo mientras la página está abierta.
 - `ticket-row` llama a métodos desde la plantilla en lugar de usar `computed`.
 - El servidor acepta cualquier transición de estado: la regla solo se aplica en la interfaz, así que no es una garantía de seguridad.
 - El listado no pagina.

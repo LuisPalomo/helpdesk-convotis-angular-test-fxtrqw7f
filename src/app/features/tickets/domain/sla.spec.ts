@@ -1,4 +1,4 @@
-import { businessHoursBetween, slaState } from './sla';
+import { businessHoursBetween, formatSlaRemaining, isBusinessTime, slaRemainingHours, slaState } from './sla';
 import { Ticket } from '../models/ticket';
 
 // 2026-03-02 es lunes, 03-06 viernes, 03-07 sábado y 03-08 domingo (hora local).
@@ -85,5 +85,63 @@ describe('businessHoursBetween', () => {
 
     expect(businessHoursBetween(start, start)).toBe(0);
     expect(businessHoursBetween(start, new Date('2026-03-02T09:00:00'))).toBe(0);
+  });
+});
+
+describe('slaRemainingHours', () => {
+  it('resta las horas laborables consumidas del límite', () => {
+    const critical = ticket({ priority: 'critical' });
+
+    expect(slaRemainingHours(critical, new Date('2026-03-02T10:15:00'))).toBe(2.75);
+  });
+
+  it('es negativo cuando el SLA ya venció', () => {
+    const critical = ticket({ priority: 'critical' });
+
+    expect(slaRemainingHours(critical, new Date('2026-03-02T13:30:00'))).toBe(-0.5);
+  });
+
+  it('no cambia fuera del horario laborable', () => {
+    const high = ticket({ priority: 'high', createdAt: new Date('2026-03-06T17:00:00') });
+
+    expect(slaRemainingHours(high, new Date('2026-03-06T18:00:00'))).toBe(7);
+    expect(slaRemainingHours(high, new Date('2026-03-07T12:00:00'))).toBe(7);
+    expect(slaRemainingHours(high, new Date('2026-03-08T12:00:00'))).toBe(7);
+  });
+
+  it('devuelve null para tickets cerrados', () => {
+    expect(slaRemainingHours(ticket({ status: 'closed' }), new Date('2026-03-02T10:00:00'))).toBeNull();
+  });
+});
+
+describe('formatSlaRemaining', () => {
+  it('muestra horas y minutos', () => {
+    expect(formatSlaRemaining(2.25)).toBe('Quedan 2 h 15 min');
+  });
+
+  it('omite la parte que es cero', () => {
+    expect(formatSlaRemaining(2)).toBe('Quedan 2 h');
+    expect(formatSlaRemaining(0.25)).toBe('Quedan 15 min');
+  });
+
+  it('indica cuánto hace que venció', () => {
+    expect(formatSlaRemaining(-70 / 60)).toBe('Vencido hace 1 h 10 min');
+  });
+
+  it('un vencimiento reciente nunca muestra 0 min', () => {
+    expect(formatSlaRemaining(-0.0001)).toBe('Vencido hace 1 min');
+  });
+});
+
+describe('isBusinessTime', () => {
+  it('es verdadero de lunes a viernes entre las 09:00 y las 18:00', () => {
+    expect(isBusinessTime(new Date('2026-03-02T09:00:00'))).toBe(true);
+    expect(isBusinessTime(new Date('2026-03-02T17:59:00'))).toBe(true);
+  });
+
+  it('es falso fuera de ese horario y en fin de semana', () => {
+    expect(isBusinessTime(new Date('2026-03-02T08:59:00'))).toBe(false);
+    expect(isBusinessTime(new Date('2026-03-02T18:00:00'))).toBe(false);
+    expect(isBusinessTime(new Date('2026-03-07T12:00:00'))).toBe(false);
   });
 });

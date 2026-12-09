@@ -9,7 +9,8 @@ import { CommentForm } from '../../components/comment-form/comment-form';
 import { NO_NEIGHBORS } from '../../domain/ticket-id';
 import { allowedTransitions } from '../../domain/transitions';
 import { STATUS_LABELS, Ticket, TicketComment, TicketStatus } from '../../models/ticket';
-import { slaState } from '../../domain/sla';
+import { formatSlaRemaining, isBusinessTime, slaRemainingHours, slaState } from '../../domain/sla';
+import { injectNow } from '../../../../core/now';
 
 @Component({
   selector: 'app-ticket-detail',
@@ -42,10 +43,17 @@ export class TicketDetail {
     const allowed = this.allowed();
     return this.statuses.filter((s) => s === t?.status || allowed.includes(s));
   });
+  protected readonly now = injectNow();
   protected readonly sla = computed(() => {
     const t = this.ticket();
-    return t ? slaState(t) : null;
+    return t ? slaState(t, this.now()) : null;
   });
+  protected readonly slaRemaining = computed(() => {
+    const t = this.ticket();
+    const hours = t ? slaRemainingHours(t, this.now()) : null;
+    return hours === null ? '' : formatSlaRemaining(hours);
+  });
+  protected readonly slaPaused = computed(() => !isBusinessTime(this.now()));
   // Más antiguo primero (BUSINESS_RULES.md).
   protected readonly sortedComments = computed(() =>
     [...(this.ticket()?.comments ?? [])].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
