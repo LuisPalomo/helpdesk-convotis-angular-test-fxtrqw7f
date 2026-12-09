@@ -7,6 +7,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { EMPTY, catchError, finalize, interval, startWith, switchMap, tap } from 'rxjs';
 import { TicketsApi } from '../../data/tickets-api';
 import { NO_NEIGHBORS } from '../../domain/ticket-id';
+import { allowedTransitions } from '../../domain/transitions';
 import { STATUS_LABELS, Ticket, TicketStatus } from '../../models/ticket';
 import { slaState } from '../../domain/sla';
 
@@ -31,7 +32,17 @@ export class TicketDetail {
   protected readonly notFound = signal(false);
   protected readonly saving = signal(false);
   protected readonly statusError = signal('');
-  protected readonly canEdit = computed(() => !!this.ticket() && !this.saving());
+  protected readonly canEdit = computed(() => !this.saving());
+  protected readonly allowed = computed(() => {
+    const t = this.ticket();
+    return t ? allowedTransitions(t) : [];
+  });
+  // Estado actual (deshabilitado) más los destinos permitidos.
+  protected readonly visibleStatuses = computed(() => {
+    const t = this.ticket();
+    const allowed = this.allowed();
+    return this.statuses.filter((s) => s === t?.status || allowed.includes(s));
+  });
   protected readonly sla = computed(() => {
     const t = this.ticket();
     return t ? slaState(t) : null;
@@ -84,6 +95,7 @@ export class TicketDetail {
   }
 
   protected changeStatus(status: TicketStatus): void {
+    if (!this.allowed().includes(status)) return;
     const ticket = this.ticket()!;
     this.saving.set(true);
     this.statusError.set('');

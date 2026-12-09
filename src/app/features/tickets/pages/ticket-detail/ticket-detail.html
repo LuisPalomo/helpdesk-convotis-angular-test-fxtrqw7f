@@ -41,10 +41,13 @@
 
     <section class="actions">
       <h2>Cambiar estado</h2>
-      @for (s of statuses; track s) {
+      @for (s of visibleStatuses(); track s) {
         <button (click)="changeStatus(s)" [disabled]="!canEdit() || s === t.status">
           {{ statusLabels[s] }}
         </button>
+      }
+      @if (allowed().length === 0) {
+        <p class="muted">Este ticket está cerrado hace más de 7 días y no se puede reabrir.</p>
       }
       @if (saving()) {
         <p class="muted" role="status">Guardando…</p>
