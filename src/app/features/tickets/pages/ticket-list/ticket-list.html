@@ -1,19 +1,35 @@
 <h1>Tickets</h1>
 
 <section class="toolbar card">
-  <input
-    type="search"
-    placeholder="Buscar por título o ID…"
-    [ngModel]="search()"
-    (ngModelChange)="search.set($event)"
-  />
+  <label class="field grow">
+    <span>Buscar</span>
+    <input
+      type="search"
+      placeholder="Buscar por título o ID…"
+      [ngModel]="searchText()"
+      (ngModelChange)="searchText.set($event)"
+    />
+  </label>
 
-  <select (change)="statusFilter.set($any($event.target).value)">
-    <option value="all">Todos los estados</option>
-    @for (s of statuses; track s) {
-      <option [value]="s">{{ statusLabels[s] }}</option>
-    }
-  </select>
+  <label class="field">
+    <span>Estado</span>
+    <select #statusSelect (change)="onStatusChange(statusSelect.value)">
+      <option value="" [selected]="!filters().status">Todos los estados</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" [selected]="filters().status === s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+  </label>
+
+  <label class="field">
+    <span>Prioridad</span>
+    <select #prioritySelect (change)="onPriorityChange(prioritySelect.value)">
+      <option value="" [selected]="!filters().priority">Todas las prioridades</option>
+      @for (p of priorities; track p) {
+        <option [value]="p" [selected]="filters().priority === p">{{ priorityLabels[p] }}</option>
+      }
+    </select>
+  </label>
 </section>
 
 @if (loading()) {
@@ -25,7 +41,7 @@
 }
 
 <div class="list">
-  @for (ticket of filtered(); track $index) {
+  @for (ticket of tickets(); track ticket.id) {
     <app-ticket-row [ticket]="ticket" (click)="open(ticket)" />
   } @empty {
     <p class="muted">No hay tickets que mostrar.</p>

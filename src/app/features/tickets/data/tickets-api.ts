@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { NO_NEIGHBORS, TicketNeighbors, nearestIds, ticketIdOf, ticketNumber } from '../domain/ticket-id';
-import { Ticket, TicketStatus } from '../models/ticket';
+import { Ticket, TicketFilters, TicketStatus } from '../models/ticket';
 
 const MISSING = Symbol('missing');
 
@@ -10,9 +10,14 @@ const MISSING = Symbol('missing');
 export class TicketsApi {
   private readonly http = inject(HttpClient);
 
-  search(q: string): Observable<Ticket[]> {
+  search(filters: TicketFilters = {}): Observable<Ticket[]> {
+    const params: Record<string, string> = {};
+    if (filters.q) params['q'] = filters.q;
+    if (filters.status) params['status'] = filters.status;
+    if (filters.priority) params['priority'] = filters.priority;
+
     return this.http
-      .get<any[]>('/api/tickets', { params: { q } })
+      .get<any[]>('/api/tickets', { params })
       .pipe(map((list) => list.map((dto) => this.toTicket(dto))));
   }
 
@@ -36,7 +41,7 @@ export class TicketsApi {
           prev: prev === MISSING ? near.prev : prev,
           next: next === MISSING ? near.next : next,
         });
-        return this.search('').pipe(
+        return this.search().pipe(
           map((tickets) => resolve(nearestIds(id, tickets.map((t) => t.id)))),
           catchError(() => of(resolve(NO_NEIGHBORS))),
         );

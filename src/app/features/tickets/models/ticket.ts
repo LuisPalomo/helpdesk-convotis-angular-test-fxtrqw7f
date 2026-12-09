@@ -27,3 +27,16 @@ export const STATUS_LABELS: Record<TicketStatus, string> = {
   waiting_customer: 'Esperando cliente',
   closed: 'Cerrado',
 };
+
+export const PRIORITY_LABELS: Record<TicketPriority, string> = {
+  low: 'Baja',
+  medium: 'Media',
+  high: 'Alta',
+  critical: 'Crítica',
+};
+
+export interface TicketFilters {
+  q?: string;
+  status?: TicketStatus;
+  priority?: TicketPriority;
+}
