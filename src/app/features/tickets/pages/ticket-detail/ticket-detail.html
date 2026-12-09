@@ -36,6 +36,12 @@
           {{ statusLabels[s] }}
         </button>
       }
+      @if (saving()) {
+        <p class="muted" role="status">Guardando…</p>
+      }
+      @if (statusError()) {
+        <p class="error" role="alert">{{ statusError() }}</p>
+      }
     </section>
   </article>
 
