@@ -6,14 +6,15 @@ import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { EMPTY, catchError, finalize, interval, startWith, switchMap, tap } from 'rxjs';
 import { TicketsApi } from '../../data/tickets-api';
+import { CommentForm } from '../../components/comment-form/comment-form';
 import { NO_NEIGHBORS } from '../../domain/ticket-id';
 import { allowedTransitions } from '../../domain/transitions';
-import { STATUS_LABELS, Ticket, TicketStatus } from '../../models/ticket';
+import { STATUS_LABELS, Ticket, TicketComment, TicketStatus } from '../../models/ticket';
 import { slaState } from '../../domain/sla';
 
 @Component({
   selector: 'app-ticket-detail',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, CommentForm],
   templateUrl: './ticket-detail.html',
   styleUrl: './ticket-detail.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +48,10 @@ export class TicketDetail {
     const t = this.ticket();
     return t ? slaState(t) : null;
   });
+  // Más antiguo primero (BUSINESS_RULES.md).
+  protected readonly sortedComments = computed(() =>
+    [...(this.ticket()?.comments ?? [])].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+  );
 
   protected readonly neighbors = toSignal(
     toObservable(this.id).pipe(
@@ -114,6 +119,13 @@ export class TicketDetail {
               : 'No se ha podido cambiar el estado. Inténtalo de nuevo.',
           ),
       });
+  }
+
+  protected onCommentAdded(comment: TicketComment): void {
+    // Un refresco puede haber traído ya el comentario antes de que responda el POST.
+    this.ticket.update((t) =>
+      !t || t.comments.some((c) => c.id === comment.id) ? t : { ...t, comments: [...t.comments, comment] },
+    );
   }
 
   // Necesario para que se muestren el formato y las imágenes de los comentarios

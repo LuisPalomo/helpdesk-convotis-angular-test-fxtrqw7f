@@ -60,13 +60,19 @@
 
   <section class="card comments">
     <h2>Comentarios ({{ t.comments.length }})</h2>
-    @for (c of t.comments; track c.id) {
+    @for (c of sortedComments(); track c.id) {
       <div class="comment">
         <div class="muted">{{ c.author }} · {{ c.createdAt | date: 'short' }}</div>
         <div [innerHTML]="html(c.bodyHtml)"></div>
       </div>
     } @empty {
       <p class="muted">Todavía no hay comentarios.</p>
+    }
+
+    @if (t.status !== 'closed') {
+      <app-comment-form [ticketId]="t.id" (added)="onCommentAdded($event)" />
+    } @else {
+      <p class="muted">No se pueden añadir comentarios a un ticket cerrado.</p>
     }
   </section>
 }

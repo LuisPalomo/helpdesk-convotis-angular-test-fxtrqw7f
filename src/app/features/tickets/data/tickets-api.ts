@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { NO_NEIGHBORS, TicketNeighbors, nearestIds, ticketIdOf, ticketNumber } from '../domain/ticket-id';
-import { Ticket, TicketFilters, TicketStatus } from '../models/ticket';
+import { Ticket, TicketComment, TicketFilters, TicketStatus } from '../models/ticket';
 
 const MISSING = Symbol('missing');
 
@@ -60,8 +60,19 @@ export class TicketsApi {
     return this.http.patch(`/api/tickets/${id}`, { status });
   }
 
-  addComment(id: string, body: string): Observable<any> {
-    return this.http.post(`/api/tickets/${id}/comments`, { body });
+  addComment(id: string, body: string): Observable<TicketComment> {
+    return this.http
+      .post<any>(`/api/tickets/${id}/comments`, { body })
+      .pipe(map((dto) => this.toComment(dto)));
+  }
+
+  toComment(dto: any): TicketComment {
+    return {
+      id: dto.id,
+      author: dto.author,
+      bodyHtml: dto.body_html,
+      createdAt: new Date(dto.created_at),
+    };
   }
 
   // TODO: tipar el contrato del servidor
@@ -76,12 +87,7 @@ export class TicketsApi {
       assignee: dto.assignee,
       createdAt: new Date(dto.created_at),
       closedAt: dto.closed_at ? new Date(dto.closed_at) : null,
-      comments: (dto.comments ?? []).map((c: any) => ({
-        id: c.id,
-        author: c.author,
-        bodyHtml: c.body_html,
-        createdAt: new Date(c.created_at),
-      })),
+      comments: (dto.comments ?? []).map((c: any) => this.toComment(c)),
     };
   }
 }
