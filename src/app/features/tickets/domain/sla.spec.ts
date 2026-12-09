@@ -1,4 +1,13 @@
-import { slaState } from './sla';
+import { businessHoursBetween, slaState } from './sla';
+import { Ticket } from '../models/ticket';
+
+// 2026-03-02 es lunes, 03-06 viernes, 03-07 sábado y 03-08 domingo (hora local).
+const ticket = (over: Partial<Pick<Ticket, 'priority' | 'status' | 'createdAt'>>) => ({
+  priority: 'medium' as const,
+  status: 'open' as const,
+  createdAt: new Date('2026-03-02T09:00:00'),
+  ...over,
+});
 
 describe('slaState', () => {
   it('devuelve "ok" para un ticket recién creado', () => {
@@ -10,5 +19,71 @@ describe('slaState', () => {
     };
 
     expect(slaState(ticket, now)).toBe('ok');
+  });
+
+  describe('umbrales (critical = 4 h laborables)', () => {
+    const critical = ticket({ priority: 'critical' });
+
+    it('es "ok" por debajo del 75 %', () => {
+      expect(slaState(critical, new Date('2026-03-02T11:59:00'))).toBe('ok');
+    });
+
+    it('pasa a "at_risk" al consumir exactamente el 75 %', () => {
+      expect(slaState(critical, new Date('2026-03-02T12:00:00'))).toBe('at_risk');
+    });
+
+    it('sigue en "at_risk" justo en el límite del SLA', () => {
+      expect(slaState(critical, new Date('2026-03-02T13:00:00'))).toBe('at_risk');
+    });
+
+    it('pasa a "breached" al superar el SLA', () => {
+      expect(slaState(critical, new Date('2026-03-02T13:01:00'))).toBe('breached');
+    });
+  });
+
+  it('critical (4 h) es más estricto que high (8 h)', () => {
+    const now = new Date('2026-03-02T13:01:00');
+
+    expect(slaState(ticket({ priority: 'critical' }), now)).toBe('breached');
+    expect(slaState(ticket({ priority: 'high' }), now)).toBe('ok');
+  });
+
+  it('no devuelve indicador para tickets cerrados', () => {
+    const closed = ticket({ priority: 'critical', status: 'closed' });
+
+    expect(slaState(closed, new Date('2026-03-09T09:00:00'))).toBeNull();
+  });
+
+  it('el reloj está parado en fin de semana', () => {
+    const created = ticket({ priority: 'critical', createdAt: new Date('2026-03-07T10:00:00') });
+
+    expect(slaState(created, new Date('2026-03-08T15:00:00'))).toBe('ok');
+  });
+});
+
+describe('businessHoursBetween', () => {
+  it('solo cuenta de 09:00 a 18:00', () => {
+    const hours = businessHoursBetween(new Date('2026-03-02T07:00:00'), new Date('2026-03-02T20:00:00'));
+
+    expect(hours).toBe(9);
+  });
+
+  it('salta el fin de semana (viernes 17:00 → lunes 09:30 = 1,5 h)', () => {
+    const hours = businessHoursBetween(new Date('2026-03-06T17:00:00'), new Date('2026-03-09T09:30:00'));
+
+    expect(hours).toBe(1.5);
+  });
+
+  it('suma días completos (lunes 09:00 → miércoles 09:00 = 18 h)', () => {
+    const hours = businessHoursBetween(new Date('2026-03-02T09:00:00'), new Date('2026-03-04T09:00:00'));
+
+    expect(hours).toBe(18);
+  });
+
+  it('devuelve 0 si el final no es posterior al inicio', () => {
+    const start = new Date('2026-03-02T10:00:00');
+
+    expect(businessHoursBetween(start, start)).toBe(0);
+    expect(businessHoursBetween(start, new Date('2026-03-02T09:00:00'))).toBe(0);
   });
 });
