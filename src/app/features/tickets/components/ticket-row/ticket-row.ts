@@ -19,7 +19,7 @@ import { formatSlaRemaining, slaRemainingHours, slaState } from '../../domain/sl
         </div>
       </div>
       @if (sla(); as state) {
-        <span class="sla" [class]="'sla ' + state">{{ state }} · {{ slaRemaining() }}</span>
+        <span class="sla" [class]="'sla ' + state">{{ state }} · {{ slaRemaining() }}@if (waiting()) { · en pausa (esperando cliente) }</span>
       }
     </div>
   `,
@@ -42,6 +42,7 @@ export class TicketRow {
   readonly now = input.required<Date>();
 
   protected readonly sla = computed(() => slaState(this.ticket(), this.now()));
+  protected readonly waiting = computed(() => this.ticket().status === 'waiting_customer');
   protected readonly slaRemaining = computed(() => {
     const hours = slaRemainingHours(this.ticket(), this.now());
     return hours === null ? '' : formatSlaRemaining(hours);

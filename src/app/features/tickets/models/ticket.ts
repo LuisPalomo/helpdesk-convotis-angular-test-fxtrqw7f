@@ -8,6 +8,12 @@ export interface TicketComment {
   createdAt: Date;
 }
 
+/** Periodo en `waiting_customer`; `to` es null si sigue abierto. */
+export interface WaitingPeriod {
+  from: Date;
+  to: Date | null;
+}
+
 export interface Ticket {
   id: string;
   title: string;
@@ -18,6 +24,7 @@ export interface Ticket {
   assignee: string | null;
   createdAt: Date;
   closedAt: Date | null;
+  waitingPeriods: WaitingPeriod[];
   comments: TicketComment[];
 }
 

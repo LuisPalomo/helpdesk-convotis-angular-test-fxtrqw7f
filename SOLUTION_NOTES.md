@@ -25,6 +25,7 @@ Arreglados:
 - **El detalle usaba `HttpClient` directamente**, saltándose `TicketsApi`; ahora usa `getById` (`6bfc8d5`).
 - **Controles de filtro sin `<label>`** (`145848f`).
 - **SLA que no se actualizaba con el tiempo.** Ahora el listado y el detalle muestran el SLA restante (`Quedan 2 h 15 min` / `Vencido hace 1 h 10 min`) y lo refrescan cada 60 s con un reloj compartido (`injectNow`); el listado lo pasa a cada fila como `input()`. Fuera de horario laborable se avisa de que el reloj está en pausa.
+- **SLA en pausa en `waiting_customer`.** El tiempo en espera de cliente no cuenta (solo sus horas laborables) y el valor queda congelado hasta volver a `in_progress`. El servidor no guarda cuándo cambia el estado y `core/api` no se puede tocar, así que los periodos de espera se registran en `localStorage` (`WaitingPeriodsStore`): cada vez que el cliente ve un ticket se reconcilia su estado (abre o cierra el periodo) y el dominio los descuenta. **Limitación:** solo se conoce lo que este navegador ha visto (un ticket que ya estaba en espera empieza a pausarse la primera vez que se ve) y cada navegador tendría un SLA distinto. La solución correcta es un historial de estados en el backend.
 - **Un comentario enviado podía duplicarse** si el refresco periódico ya lo había traído antes de que respondiera el POST; `onCommentAdded` comprueba el id (`0419c7d`).
 
 Detectados y no arreglados (ver sección 6):

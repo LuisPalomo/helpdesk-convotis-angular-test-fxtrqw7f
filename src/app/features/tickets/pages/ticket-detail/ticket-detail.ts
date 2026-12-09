@@ -53,7 +53,10 @@ export class TicketDetail {
     const hours = t ? slaRemainingHours(t, this.now()) : null;
     return hours === null ? '' : formatSlaRemaining(hours);
   });
-  protected readonly slaPaused = computed(() => !isBusinessTime(this.now()));
+  protected readonly slaPauseNote = computed(() => {
+    if (this.ticket()?.status === 'waiting_customer') return 'en pausa (esperando cliente)';
+    return isBusinessTime(this.now()) ? '' : 'en pausa (fuera de horario laborable)';
+  });
   // Más antiguo primero (BUSINESS_RULES.md).
   protected readonly sortedComments = computed(() =>
     [...(this.ticket()?.comments ?? [])].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
@@ -114,8 +117,7 @@ export class TicketDetail {
       .updateStatus(ticket.id, status)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: (dto) => {
-          const updated = this.api.toTicket(dto);
+        next: (updated) => {
           if (updated.id === this.id()) this.ticket.set(updated);
         },
         error: (err: HttpErrorResponse) =>

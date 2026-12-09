@@ -3,12 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { NO_NEIGHBORS, TicketNeighbors, nearestIds, ticketIdOf, ticketNumber } from '../domain/ticket-id';
 import { Ticket, TicketComment, TicketFilters, TicketStatus } from '../models/ticket';
+import { WaitingPeriodsStore } from './waiting-periods-store';
 
 const MISSING = Symbol('missing');
 
 @Injectable({ providedIn: 'root' })
 export class TicketsApi {
   private readonly http = inject(HttpClient);
+  private readonly waitingPeriods = inject(WaitingPeriodsStore);
 
   search(filters: TicketFilters = {}): Observable<Ticket[]> {
     const params: Record<string, string> = {};
@@ -16,13 +18,17 @@ export class TicketsApi {
     if (filters.status) params['status'] = filters.status;
     if (filters.priority) params['priority'] = filters.priority;
 
-    return this.http
-      .get<any[]>('/api/tickets', { params })
-      .pipe(map((list) => list.map((dto) => this.toTicket(dto))));
+    return this.http.get<any[]>('/api/tickets', { params }).pipe(
+      map((list) => list.map((dto) => this.toTicket(dto))),
+      map((tickets) => this.waitingPeriods.sync(tickets)),
+    );
   }
 
   getById(id: string): Observable<Ticket> {
-    return this.http.get<any>(`/api/tickets/${id}`).pipe(map((dto) => this.toTicket(dto)));
+    return this.http.get<any>(`/api/tickets/${id}`).pipe(
+      map((dto) => this.toTicket(dto)),
+      map((ticket) => this.waitingPeriods.sync([ticket])[0]),
+    );
   }
 
   /**
@@ -56,8 +62,11 @@ export class TicketsApi {
     );
   }
 
-  updateStatus(id: string, status: TicketStatus): Observable<any> {
-    return this.http.patch(`/api/tickets/${id}`, { status });
+  updateStatus(id: string, status: TicketStatus): Observable<Ticket> {
+    return this.http.patch<any>(`/api/tickets/${id}`, { status }).pipe(
+      map((dto) => this.toTicket(dto)),
+      map((ticket) => this.waitingPeriods.sync([ticket])[0]),
+    );
   }
 
   addComment(id: string, body: string): Observable<TicketComment> {
@@ -87,6 +96,7 @@ export class TicketsApi {
       assignee: dto.assignee,
       createdAt: new Date(dto.created_at),
       closedAt: dto.closed_at ? new Date(dto.closed_at) : null,
+      waitingPeriods: [],
       comments: (dto.comments ?? []).map((c: any) => this.toComment(c)),
     };
   }

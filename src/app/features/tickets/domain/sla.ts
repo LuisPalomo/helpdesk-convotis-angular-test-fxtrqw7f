@@ -2,6 +2,9 @@ import { Ticket, TicketPriority } from '../models/ticket';
 
 export type SlaState = 'ok' | 'at_risk' | 'breached';
 
+// `waitingPeriods` es opcional para poder calcular el SLA sin historial de esperas.
+type SlaTicket = Pick<Ticket, 'priority' | 'createdAt' | 'status'> & Partial<Pick<Ticket, 'waitingPeriods'>>;
+
 export const SLA_HOURS: Record<TicketPriority, number> = {
   low: 72,
   medium: 24,
@@ -39,17 +42,26 @@ export function businessHoursBetween(start: Date, end: Date): number {
   return totalMs / HOUR_MS;
 }
 
+/** Horas laborables consumidas, sin contar los periodos en `waiting_customer`. */
+export function slaElapsedHours(ticket: SlaTicket, now: Date): number {
+  const total = businessHoursBetween(ticket.createdAt, now);
+  const paused = (ticket.waitingPeriods ?? []).reduce((sum, period) => {
+    const from = period.from < ticket.createdAt ? ticket.createdAt : period.from;
+    const to = period.to === null || period.to > now ? now : period.to;
+    return sum + businessHoursBetween(from, to);
+  }, 0);
+
+  return total - paused;
+}
+
 /**
  * Calcula el estado de SLA de un ticket; `null` si está cerrado.
  * Ver BUSINESS_RULES.md
  */
-export function slaState(
-  ticket: Pick<Ticket, 'priority' | 'createdAt' | 'status'>,
-  now: Date = new Date(),
-): SlaState | null {
+export function slaState(ticket: SlaTicket, now: Date = new Date()): SlaState | null {
   if (ticket.status === 'closed') return null;
 
-  const elapsedHours = businessHoursBetween(ticket.createdAt, now);
+  const elapsedHours = slaElapsedHours(ticket, now);
   const limit = SLA_HOURS[ticket.priority];
 
   if (elapsedHours > limit) return 'breached';
@@ -58,12 +70,9 @@ export function slaState(
 }
 
 /** Horas de SLA que quedan (negativas si ya venció); `null` si el ticket está cerrado. */
-export function slaRemainingHours(
-  ticket: Pick<Ticket, 'priority' | 'createdAt' | 'status'>,
-  now: Date = new Date(),
-): number | null {
+export function slaRemainingHours(ticket: SlaTicket, now: Date = new Date()): number | null {
   if (ticket.status === 'closed') return null;
-  return SLA_HOURS[ticket.priority] - businessHoursBetween(ticket.createdAt, now);
+  return SLA_HOURS[ticket.priority] - slaElapsedHours(ticket, now);
 }
 
 /** Texto legible del SLA restante, redondeado al minuto. */

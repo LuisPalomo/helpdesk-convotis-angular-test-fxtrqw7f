@@ -2,7 +2,7 @@ import { businessHoursBetween, formatSlaRemaining, isBusinessTime, slaRemainingH
 import { Ticket } from '../models/ticket';
 
 // 2026-03-02 es lunes, 03-06 viernes, 03-07 sábado y 03-08 domingo (hora local).
-const ticket = (over: Partial<Pick<Ticket, 'priority' | 'status' | 'createdAt'>>) => ({
+const ticket = (over: Partial<Pick<Ticket, 'priority' | 'status' | 'createdAt' | 'waitingPeriods'>>) => ({
   priority: 'medium' as const,
   status: 'open' as const,
   createdAt: new Date('2026-03-02T09:00:00'),
@@ -111,6 +111,46 @@ describe('slaRemainingHours', () => {
 
   it('devuelve null para tickets cerrados', () => {
     expect(slaRemainingHours(ticket({ status: 'closed' }), new Date('2026-03-02T10:00:00'))).toBeNull();
+  });
+});
+
+describe('SLA con periodos en waiting_customer', () => {
+  const at = (time: string) => new Date(`2026-03-02T${time}:00`);
+  const critical = (waitingPeriods: Ticket['waitingPeriods']) => ticket({ priority: 'critical', waitingPeriods });
+
+  it('no cuenta el tiempo de una espera ya terminada', () => {
+    const t = critical([{ from: at('10:00'), to: at('12:00') }]);
+
+    expect(slaRemainingHours(t, at('13:00'))).toBe(2);
+  });
+
+  it('congela el SLA mientras la espera sigue abierta', () => {
+    const t = critical([{ from: at('10:00'), to: null }]);
+
+    expect(slaRemainingHours(t, at('10:30'))).toBe(3);
+    expect(slaRemainingHours(t, at('17:00'))).toBe(3);
+    expect(slaState(t, at('17:00'))).toBe('ok');
+  });
+
+  it('acumula varias esperas', () => {
+    const t = critical([
+      { from: at('10:00'), to: at('11:00') },
+      { from: at('12:00'), to: at('13:00') },
+    ]);
+
+    expect(slaRemainingHours(t, at('14:00'))).toBe(1);
+    expect(slaState(t, at('14:00'))).toBe('at_risk');
+  });
+
+  it('solo descuenta las horas laborables de una espera que cruza el fin de semana', () => {
+    const high = ticket({
+      priority: 'high',
+      createdAt: new Date('2026-03-06T09:00:00'),
+      waitingPeriods: [{ from: new Date('2026-03-06T12:00:00'), to: new Date('2026-03-09T10:00:00') }],
+    });
+
+    // Viernes 12-18 (6 h) + lunes 09-10 (1 h) = 7 h en pausa.
+    expect(slaRemainingHours(high, new Date('2026-03-09T11:00:00'))).toBe(4);
   });
 });
 

@@ -35,7 +35,7 @@
       <dt>Asignado a</dt><dd>{{ t.assignee ?? 'Sin asignar' }}</dd>
       <dt>Creado</dt><dd>{{ t.createdAt | date: 'medium' }}</dd>
       @if (sla(); as state) {
-        <dt>SLA</dt><dd>{{ state }} · {{ slaRemaining() }}@if (slaPaused()) { · en pausa (fuera de horario laborable) }</dd>
+        <dt>SLA</dt><dd>{{ state }} · {{ slaRemaining() }}@if (slaPauseNote()) { · {{ slaPauseNote() }} }</dd>
       }
     </dl>
 
